@@ -1,0 +1,66 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: 'Inter', system-ui, sans-serif;
+  }
+
+  body {
+    @apply bg-white text-slate-700 overflow-x-hidden;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: 'Outfit', system-ui, sans-serif;
+    @apply text-slate-900 font-bold tracking-tight;
+  }
+}
+
+@layer components {
+  .container-app {
+    @apply w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8;
+  }
+
+  .section-padding {
+    @apply py-16 md:py-24;
+  }
+
+  .glass-card {
+    @apply bg-slate-900/55 backdrop-blur-md border border-white/15 shadow-2xl;
+  }
+
+  .rich-content h2 {
+    @apply text-2xl font-bold text-slate-900 mt-8 mb-3 font-heading;
+  }
+  .rich-content h3 {
+    @apply text-xl font-bold text-slate-900 mt-6 mb-2 font-heading;
+  }
+  .rich-content p {
+    @apply text-slate-600 leading-relaxed mb-4 text-base md:text-lg;
+  }
+  .rich-content ul {
+    @apply list-disc pl-6 space-y-2 mb-5 text-slate-600;
+  }
+  .rich-content ol {
+    @apply list-decimal pl-6 space-y-2 mb-5 text-slate-600;
+  }
+  .rich-content a {
+    @apply text-sky-600 hover:text-sky-700 underline;
+  }
+  .rich-content blockquote {
+    @apply border-l-4 border-sky-500 pl-4 italic text-slate-600 my-4;
+  }
+}
+
+.page-header-wave::after {
+  content: '';
+  position: absolute;
+  bottom: -2px;
+  left: 0;
+  width: 100%;
+  height: 60px;
+  background: #f8fafc;
+  clip-path: ellipse(55% 100% at 50% 100%);
+}

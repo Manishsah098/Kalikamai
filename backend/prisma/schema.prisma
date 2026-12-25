@@ -1,0 +1,424 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================================
+// Authentication, Authorization & Audit
+// ============================================================================
+
+enum PostType {
+  NEWS
+  PROJECT
+  IMPACT
+  WORK
+}
+
+enum PublishStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum ProjectStatus {
+  PLANNED
+  ONGOING
+  COMPLETED
+  ON_HOLD
+}
+
+enum EmploymentType {
+  FULL_TIME
+  PART_TIME
+  CONTRACT
+  INTERNSHIP
+  VOLUNTEER
+}
+
+enum ApplicationStatus {
+  PENDING
+  REVIEWING
+  SHORTLISTED
+  INTERVIEWED
+  ACCEPTED
+  REJECTED
+}
+
+enum VolunteerStatus {
+  PENDING
+  CONTACTED
+  APPROVED
+  ACTIVE
+  INACTIVE
+  REJECTED
+}
+
+enum ContactStatus {
+  NEW
+  READ
+  REPLIED
+  RESOLVED
+  ARCHIVED
+}
+
+model Role {
+  id          String           @id @default(cuid())
+  name        String           @unique
+  label       String
+  description String?
+  isSystem    Boolean          @default(false) @map("is_system")
+  createdAt   DateTime         @default(now()) @map("created_at")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
+  users       User[]
+  permissions RolePermission[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id          String           @id @default(cuid())
+  key         String           @unique
+  label       String
+  module      String
+  description String?
+  createdAt   DateTime         @default(now()) @map("created_at")
+  roles       RolePermission[]
+
+  @@index([module])
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       String     @map("role_id")
+  permissionId String     @map("permission_id")
+  assignedAt   DateTime   @default(now()) @map("assigned_at")
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model User {
+  id                  String               @id @default(cuid())
+  email               String               @unique
+  fullName            String               @map("full_name")
+  passwordHash        String               @map("password_hash")
+  isActive            Boolean              @default(true) @map("is_active")
+  roleId              String               @map("role_id")
+  lastLoginAt         DateTime?            @map("last_login_at")
+  passwordChangedAt   DateTime?            @map("password_changed_at")
+  createdAt           DateTime             @default(now()) @map("created_at")
+  updatedAt           DateTime             @updatedAt @map("updated_at")
+  role                Role                 @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  sessions            Session[]
+  passwordResetTokens PasswordResetToken[]
+  posts               Post[]               @relation("PostAuthor")
+  projects            Project[]            @relation("ProjectAuthor")
+  uploadedMedia       Media[]              @relation("MediaUploader")
+  auditLogs           AuditLog[]
+
+  @@index([roleId])
+  @@index([isActive])
+  @@map("users")
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique @map("token_hash")
+  userId    String   @map("user_id")
+  userAgent String?  @map("user_agent")
+  ipAddress String?  @map("ip_address")
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  tokenHash String    @unique @map("token_hash")
+  userId    String    @map("user_id")
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("password_reset_tokens")
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String?  @map("user_id")
+  action     String
+  entity     String
+  entityId   String?  @map("entity_id")
+  metadata   Json?
+  ipAddress  String?  @map("ip_address")
+  userAgent  String?  @map("user_agent")
+  createdAt  DateTime @default(now()) @map("created_at")
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([entity, entityId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+// ============================================================================
+// Content & Media
+// ============================================================================
+
+model Category {
+  id          String    @id @default(cuid())
+  name        String    @unique
+  slug        String    @unique
+  description String?
+  color       String?   @default("#0EA5E9")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+  posts       Post[]
+  projects    Project[]
+
+  @@map("categories")
+}
+
+model Media {
+  id           String    @id @default(cuid())
+  filename     String
+  originalName String    @map("original_name")
+  url          String
+  publicId     String?   @unique @map("public_id")
+  provider     String    @default("local")
+  mimeType     String    @map("mime_type")
+  sizeBytes    Int       @map("size_bytes")
+  width        Int?
+  height       Int?
+  altText      String?   @map("alt_text")
+  folder       String?   @default("general")
+  uploadedById String?   @map("uploaded_by_id")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+  uploadedBy   User?     @relation("MediaUploader", fields: [uploadedById], references: [id], onDelete: SetNull)
+  posts        Post[]    @relation("PostCoverMedia")
+  projects     Project[] @relation("ProjectCoverMedia")
+  members      Member[]  @relation("MemberPhotoMedia")
+
+  @@index([provider])
+  @@index([folder])
+  @@index([createdAt])
+  @@map("media")
+}
+
+model Post {
+  id           String        @id @default(cuid())
+  legacyId     Int?          @unique @map("legacy_id")
+  title        String
+  slug         String        @unique
+  subtitle     String?
+  content      String
+  imageUrl     String?       @map("image_url")
+  coverMediaId String?       @map("cover_media_id")
+  icon         String?
+  type         PostType      @default(NEWS)
+  status       PublishStatus @default(PUBLISHED)
+  isFeatured   Boolean       @default(false) @map("is_featured")
+  location     String?
+  eventDate    String?       @map("event_date")
+  publishedAt  DateTime?     @map("published_at")
+  categoryId   String?       @map("category_id")
+  authorId     String?       @map("author_id")
+  viewCount    Int           @default(0) @map("view_count")
+  createdAt    DateTime      @default(now()) @map("created_at")
+  updatedAt    DateTime      @updatedAt @map("updated_at")
+  category     Category?     @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  author       User?         @relation("PostAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  coverMedia   Media?        @relation("PostCoverMedia", fields: [coverMediaId], references: [id], onDelete: SetNull)
+
+  @@index([type, status])
+  @@index([publishedAt])
+  @@index([categoryId])
+  @@index([isFeatured])
+  @@index([createdAt])
+  @@map("posts")
+}
+
+model Project {
+  id            String        @id @default(cuid())
+  legacyId      Int?          @unique @map("legacy_id")
+  title         String
+  slug          String        @unique
+  summary       String?
+  description   String
+  imageUrl      String?       @map("image_url")
+  coverMediaId  String?       @map("cover_media_id")
+  location      String?
+  beneficiaries Int?
+  startDate     DateTime?     @map("start_date")
+  endDate       DateTime?     @map("end_date")
+  projectStatus ProjectStatus @default(ONGOING) @map("project_status")
+  status        PublishStatus @default(PUBLISHED)
+  isFeatured    Boolean       @default(false) @map("is_featured")
+  categoryId    String?       @map("category_id")
+  authorId      String?       @map("author_id")
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
+  category      Category?     @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  author        User?         @relation("ProjectAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  coverMedia    Media?        @relation("ProjectCoverMedia", fields: [coverMediaId], references: [id], onDelete: SetNull)
+
+  @@index([projectStatus, status])
+  @@index([isFeatured])
+  @@index([categoryId])
+  @@index([createdAt])
+  @@map("projects")
+}
+
+// ============================================================================
+// Organization & Team
+// ============================================================================
+
+model Department {
+  id           String   @id @default(cuid())
+  name         String   @unique
+  slug         String   @unique
+  description  String?
+  displayOrder Int      @default(0) @map("display_order")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+  members      Member[]
+
+  @@index([displayOrder])
+  @@map("departments")
+}
+
+model Member {
+  id           String      @id @default(cuid())
+  legacyId     Int?        @unique @map("legacy_id")
+  name         String
+  role         String
+  qualification String?
+  bio          String?
+  departmentId String?     @map("department_id")
+  email        String?
+  phone        String?
+  imageUrl     String?     @map("image_url")
+  photoMediaId String?     @map("photo_media_id")
+  facebookUrl  String?     @map("facebook_url")
+  twitterUrl   String?     @map("twitter_url")
+  googleUrl    String?     @map("google_url")
+  linkedinUrl  String?     @map("linkedin_url")
+  isLeadership Boolean     @default(false) @map("is_leadership")
+  isActive     Boolean     @default(true) @map("is_active")
+  displayOrder Int         @default(0) @map("display_order")
+  createdAt    DateTime    @default(now()) @map("created_at")
+  updatedAt    DateTime    @updatedAt @map("updated_at")
+  department   Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  photoMedia   Media?      @relation("MemberPhotoMedia", fields: [photoMediaId], references: [id], onDelete: SetNull)
+
+  @@index([displayOrder])
+  @@index([isActive, isLeadership])
+  @@index([departmentId])
+  @@map("members")
+}
+
+// ============================================================================
+// Careers, Volunteers & Inquiries
+// ============================================================================
+
+model Vacancy {
+  id           String           @id @default(cuid())
+  legacyId     Int?             @unique @map("legacy_id")
+  title        String
+  slug         String           @unique
+  description  String
+  requirements String?
+  location     String           @default("Kalikamai RM-02, Parsa")
+  type         EmploymentType   @default(FULL_TIME)
+  numOpenings  Int              @default(1) @map("num_openings")
+  deadline     DateTime?
+  isActive     Boolean          @default(true) @map("is_active")
+  createdAt    DateTime         @default(now()) @map("created_at")
+  updatedAt    DateTime         @updatedAt @map("updated_at")
+  applications JobApplication[]
+
+  @@index([isActive, deadline])
+  @@index([createdAt])
+  @@map("vacancies")
+}
+
+model JobApplication {
+  id          String            @id @default(cuid())
+  vacancyId   String            @map("vacancy_id")
+  fullName    String            @map("full_name")
+  email       String
+  phone       String
+  coverLetter String?           @map("cover_letter")
+  resumeUrl   String?           @map("resume_url")
+  status      ApplicationStatus @default(PENDING)
+  notes       String?
+  createdAt   DateTime          @default(now()) @map("created_at")
+  updatedAt   DateTime          @updatedAt @map("updated_at")
+  vacancy     Vacancy           @relation(fields: [vacancyId], references: [id], onDelete: Cascade)
+
+  @@index([vacancyId])
+  @@index([status])
+  @@index([createdAt])
+  @@map("job_applications")
+}
+
+model Volunteer {
+  id        String          @id @default(cuid())
+  legacyId  Int?            @unique @map("legacy_id")
+  name      String
+  email     String
+  phone     String
+  address   String?
+  skills    String?
+  reason    String
+  status    VolunteerStatus @default(PENDING)
+  notes     String?
+  createdAt DateTime        @default(now()) @map("created_at")
+  updatedAt DateTime        @updatedAt @map("updated_at")
+
+  @@index([status])
+  @@index([email])
+  @@index([createdAt])
+  @@map("volunteers")
+}
+
+model Contact {
+  id        String        @id @default(cuid())
+  legacyId  Int?          @unique @map("legacy_id")
+  name      String
+  email     String
+  phone     String?
+  subject   String?
+  message   String
+  status    ContactStatus @default(NEW)
+  isRead    Boolean       @default(false) @map("is_read")
+  notes     String?
+  createdAt DateTime      @default(now()) @map("created_at")
+  updatedAt DateTime      @updatedAt @map("updated_at")
+
+  @@index([status, isRead])
+  @@index([createdAt])
+  @@map("contacts")
+}
+
+model Setting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("settings")
+}

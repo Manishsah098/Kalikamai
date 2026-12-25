@@ -4,7 +4,17 @@
   "description": "Welcome to the official website repository for the **Kalikamai Youth Society**, a youth-led NGO dedicated to empowering disenfranchised communities in Nepal to achieve sustainable development and social justice.",
   "main": "script.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "legacy:start": "node server.js",
+    "dev:backend": "npm --prefix backend run dev",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "build": "npm --prefix frontend run build",
+    "test:backend": "npm --prefix backend test",
+    "test:frontend": "npm --prefix frontend test",
+    "test": "npm --prefix backend test && npm --prefix frontend test",
+    "prisma:generate": "npm --prefix backend run prisma:generate",
+    "prisma:validate": "npm --prefix backend run prisma:validate",
+    "db:migrate-sqlite:dry": "npm --prefix backend run db:migrate-sqlite:dry",
+    "db:migrate-sqlite": "npm --prefix backend run db:migrate-sqlite"
   },
   "repository": {
     "type": "git",

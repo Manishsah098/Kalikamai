@@ -67,3 +67,7 @@ logs/
 .cache/
 dist/
 build/
+backend/uploads/
+coverage/
+test-results/
+playwright-report/
